@@ -13,6 +13,9 @@
   .tabs { display:flex; gap:8px; padding:0 12px 12px; overflow-x:auto; }
   .tab { width:auto; padding:8px 14px; border-radius:20px; background:#222; color:#ccc; white-space:nowrap; }
   .tab.active { background:#d4af37; color:#111; }
+  .lang-switch { display:flex; gap:8px; padding:0 16px 12px; }
+  .lang-btn { width:auto; padding:6px 16px; border-radius:20px; background:#222; color:#ccc; }
+  .lang-btn.active { background:#d4af37; color:#111; }
   .grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; padding:0 12px 100px; }
   .card { background:#1c1c1c; border-radius:14px; overflow:hidden; }
   .card img { width:100%; aspect-ratio:1; object-fit:cover; background:#333; display:block; }
@@ -37,6 +40,10 @@
 </head>
 <body>
 <header>Dubai Edit</header>
+<div class="lang-switch">
+  <button class="lang-btn" id="langRu" onclick="setLang('ru')">RU</button>
+  <button class="lang-btn" id="langUz" onclick="setLang('uz')">UZ</button>
+</div>
 <div class="tabs" id="tabs"></div>
 <div class="grid" id="grid"></div>
 <div id="bar"><button id="cartBtn" onclick="openSheet('cartSheet')">Корзина пуста</button></div>
@@ -47,32 +54,60 @@
 </div>
 
 <div class="sheet" id="cartSheet">
-  <div class="sheet-head"><b>Корзина</b><button class="x" onclick="hideSheet('cartSheet')">✕</button></div>
+  <div class="sheet-head"><b id="cartTitle">Корзина</b><button class="x" onclick="hideSheet('cartSheet')">✕</button></div>
   <div id="cartList"></div>
-  <button onclick="checkout()">Оформить заказ</button>
-  <button class="ghost" onclick="emptyCart()">Очистить корзину</button>
+  <button id="checkoutBtn" onclick="checkout()">Оформить заказ</button>
+  <button id="clearCartBtn" class="ghost" onclick="emptyCart()">Очистить корзину</button>
 </div>
 
 <script>
 const tg = window.Telegram.WebApp;
 tg.expand();
 
+const translations = {
+  ru: {
+    cats: { all:"Все", men:"Мужские", women:"Женские", unisex:"Унисекс" },
+    cartWord:"Корзина", cartEmpty:"Корзина пуста", add:"Добавить",
+    cartTitle:"Корзина", checkout:"Оформить заказ", clearCart:"Очистить корзину",
+    total:"Итого", notes:"Ноты", currency:"сум"
+  },
+  uz: {
+    cats: { all:"Barchasi", men:"Erkaklar uchun", women:"Ayollar uchun", unisex:"Unisex" },
+    cartWord:"Savat", cartEmpty:"Savat bo'sh", add:"Qo'shish",
+    cartTitle:"Savat", checkout:"Buyurtma berish", clearCart:"Savatni tozalash",
+    total:"Jami", notes:"Notalar", currency:"so'm"
+  }
+};
+
 let perfumes = [];
-const cats = { all:"Все", men:"Мужские", women:"Женские", unisex:"Унисекс" };
+let lang = localStorage.getItem("lang") || "ru";
 let cat = "all", openId = null;
 const cart = {};
-const sum = n => n.toLocaleString("ru") + " сум";
+const sum = n => n.toLocaleString("ru") + " " + translations[lang].currency;
 const byId = id => perfumes.find(p => p.id === id);
 
 function qtyBox(id) {
   return `<div class="qty"><button onclick="minusItem('${id}')">−</button><span>${cart[id]}</span><button onclick="addItem('${id}')">+</button></div>`;
 }
 function buyBtn(id) {
-  return cart[id] ? qtyBox(id) : `<button onclick="addItem('${id}')">Добавить</button>`;
+  return cart[id] ? qtyBox(id) : `<button onclick="addItem('${id}')">${translations[lang].add}</button>`;
+}
+
+function setLang(l) {
+  lang = l;
+  localStorage.setItem("lang", l);
+  render();
 }
 
 function render() {
-  document.getElementById("tabs").innerHTML = Object.entries(cats).map(([k, v]) =>
+  const t = translations[lang];
+  document.getElementById("langRu").classList.toggle("active", lang === "ru");
+  document.getElementById("langUz").classList.toggle("active", lang === "uz");
+  document.getElementById("cartTitle").textContent = t.cartTitle;
+  document.getElementById("checkoutBtn").textContent = t.checkout;
+  document.getElementById("clearCartBtn").textContent = t.clearCart;
+
+  document.getElementById("tabs").innerHTML = Object.entries(t.cats).map(([k, v]) =>
     `<button class="tab ${k === cat ? "active" : ""}" onclick="setCat('${k}')">${v}</button>`).join("");
 
   document.getElementById("grid").innerHTML = perfumes
@@ -89,15 +124,15 @@ function render() {
 
   let total = 0, count = 0;
   perfumes.forEach(p => { if (cart[p.id]) { total += cart[p.id] * p.price; count += cart[p.id]; } });
-  document.getElementById("cartBtn").textContent = count ? `Корзина (${count}) — ${sum(total)}` : "Корзина пуста";
+  document.getElementById("cartBtn").textContent = count ? `${t.cartWord} (${count}) — ${sum(total)}` : t.cartEmpty;
 
   document.getElementById("cartList").innerHTML = count
     ? perfumes.filter(p => cart[p.id]).map(p => `
         <div class="row">
           <div><div class="name">${p.name}</div><div class="price">${sum(p.price * cart[p.id])}</div></div>
           ${qtyBox(p.id)}
-        </div>`).join("") + `<div class="total">Итого: ${sum(total)}</div>`
-    : `<p>Корзина пуста</p>`;
+        </div>`).join("") + `<div class="total">${t.total}: ${sum(total)}</div>`
+    : `<p>${t.cartEmpty}</p>`;
 
   if (openId) {
     const p = byId(openId);
@@ -106,7 +141,7 @@ function render() {
       <h2>${p.name}</h2>
       <div class="price">${sum(p.price)}</div>
       <div class="desc">${p.description}</div>
-      <div class="notes">✨ Ноты: ${p.notes}</div>
+      <div class="notes">✨ ${t.notes}: ${p.notes}</div>
       ${buyBtn(p.id)}`;
   }
 }
