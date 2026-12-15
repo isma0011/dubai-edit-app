@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dubai Edit</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  body { margin:0; font-family:sans-serif; background:#111; color:#fff; }
+  header { padding:20px; font-size:24px; font-weight:bold; color:#d4af37; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; padding:0 12px 100px; }
+  .card { background:#1c1c1c; border-radius:14px; overflow:hidden; }
+  .card img { width:100%; aspect-ratio:1; object-fit:cover; background:#333; }
+  .info { padding:10px; }
+  .name { font-weight:bold; }
+  .price { color:#d4af37; margin:4px 0 8px; }
+  button { width:100%; padding:10px; border:0; border-radius:10px;
+           background:#d4af37; color:#111; font-weight:bold; font-size:15px; }
+  #cart { position:fixed; bottom:0; left:0; right:0; padding:12px; background:#111; }
+</style>
+</head>
+<body>
+<header>Dubai Edit</header>
+<div class="grid" id="grid"></div>
+<div id="cart"><button id="cartBtn">Корзина пуста</button></div>
+
+<script>
+const tg = window.Telegram.WebApp;
+tg.expand();
+
+const perfumes = [
+  { id:"p1", name:"Аромат 1", price:300000 },
+  { id:"p2", name:"Аромат 2", price:350000 },
+  { id:"p3", name:"Аромат 3", price:400000 },
+];
+const cart = {};
+
+function render() {
+  document.getElementById("grid").innerHTML = perfumes.map(p => `
+    <div class="card">
+      <img src="${p.id}.jpg">
+      <div class="info">
+        <div class="name">${p.name}</div>
+        <div class="price">${p.price.toLocaleString("ru")} сум</div>
+        <button onclick="add('${p.id}')">${cart[p.id] ? "В корзине: " + cart[p.id] : "Добавить"}</button>
+      </div>
+    </div>`).join("");
+  let total = 0, count = 0;
+  perfumes.forEach(p => { if (cart[p.id]) { total += cart[p.id] * p.price; count += cart[p.id]; } });
+  document.getElementById("cartBtn").textContent =
+    count ? `Заказать (${count}) — ${total.toLocaleString("ru")} сум` : "Корзина пуста";
+}
+
+function add(id) { cart[id] = (cart[id] || 0) + 1; render(); }
+
+document.getElementById("cartBtn").onclick = () => {
+  if (Object.keys(cart).length) tg.sendData(JSON.stringify(cart));
+};
+
+render();
+</script>
+</body>
+</html>
