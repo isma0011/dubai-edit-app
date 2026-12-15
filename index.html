@@ -140,8 +140,8 @@ function render() {
       <img class="big" src="${p.id}.jpg">
       <h2>${p.name}</h2>
       <div class="price">${sum(p.price)}</div>
-      <div class="desc">${p.description}</div>
-      <div class="notes">✨ ${t.notes}: ${p.notes}</div>
+      <div class="desc">${lang === "uz" ? p.desc_uz : p.description}</div>
+      <div class="notes">✨ ${t.notes}: ${lang === "uz" ? p.notes_uz : p.notes}</div>
       ${buyBtn(p.id)}`;
   }
 }
