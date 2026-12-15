@@ -7,55 +7,98 @@
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   body { margin:0; font-family:sans-serif; background:#111; color:#fff; }
-  header { padding:20px; font-size:24px; font-weight:bold; color:#d4af37; }
+  header { padding:20px 16px 10px; font-size:24px; font-weight:bold; color:#d4af37; }
+  button { width:100%; padding:10px; border:0; border-radius:10px;
+           background:#d4af37; color:#111; font-weight:bold; font-size:15px; }
+  .tabs { display:flex; gap:8px; padding:0 12px 12px; overflow-x:auto; }
+  .tab { width:auto; padding:8px 14px; border-radius:20px; background:#222; color:#ccc; white-space:nowrap; }
+  .tab.active { background:#d4af37; color:#111; }
   .grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; padding:0 12px 100px; }
   .card { background:#1c1c1c; border-radius:14px; overflow:hidden; }
-  .card img { width:100%; aspect-ratio:1; object-fit:cover; background:#333; }
+  .card img { width:100%; aspect-ratio:1; object-fit:cover; background:#333; display:block; }
   .info { padding:10px; }
   .name { font-weight:bold; }
   .price { color:#d4af37; margin:4px 0 8px; }
-  button { width:100%; padding:10px; border:0; border-radius:10px;
-           background:#d4af37; color:#111; font-weight:bold; font-size:15px; }
-  #cart { position:fixed; bottom:0; left:0; right:0; padding:12px; background:#111; }
+  .qty { display:flex; gap:8px; align-items:center; }
+  .qty button { flex:1; width:auto; }
+  .qty span { min-width:24px; text-align:center; font-weight:bold; }
+  #bar { position:fixed; bottom:0; left:0; right:0; padding:12px; background:#111; }
+  #sheet { display:none; position:fixed; inset:0; background:#111; padding:16px; overflow:auto; }
+  .sheet-head { display:flex; justify-content:space-between; align-items:center; font-size:20px; margin-bottom:12px; }
+  .x { width:auto; background:none; color:#fff; font-size:22px; }
+  .row { display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px solid #222; }
+  .row .qty { width:130px; }
+  .total { font-size:18px; font-weight:bold; margin:16px 0; }
+  .ghost { background:#222; color:#fff; margin-top:8px; }
 </style>
 </head>
 <body>
 <header>Dubai Edit</header>
+<div class="tabs" id="tabs"></div>
 <div class="grid" id="grid"></div>
-<div id="cart"><button id="cartBtn">Корзина пуста</button></div>
+<div id="bar"><button id="cartBtn" onclick="openCart()">Корзина пуста</button></div>
+
+<div id="sheet">
+  <div class="sheet-head"><b>Корзина</b><button class="x" onclick="hideCart()">✕</button></div>
+  <div id="cartList"></div>
+  <button onclick="checkout()">Оформить заказ</button>
+  <button class="ghost" onclick="emptyCart()">Очистить корзину</button>
+</div>
 
 <script>
 const tg = window.Telegram.WebApp;
 tg.expand();
 
 const perfumes = [
-  { id:"p1", name:"Аромат 1", price:300000 },
-  { id:"p2", name:"Аромат 2", price:350000 },
-  { id:"p3", name:"Аромат 3", price:400000 },
+  { id:"p1", name:"Аромат 1", price:300000, cat:"men" },
+  { id:"p2", name:"Аромат 2", price:350000, cat:"women" },
+  { id:"p3", name:"Аромат 3", price:400000, cat:"unisex" },
 ];
+const cats = { all:"Все", men:"Мужские", women:"Женские", unisex:"Унисекс" };
+let cat = "all";
 const cart = {};
+const sum = n => n.toLocaleString("ru") + " сум";
 
-function render() {
-  document.getElementById("grid").innerHTML = perfumes.map(p => `
-    <div class="card">
-      <img src="${p.id}.jpg">
-      <div class="info">
-        <div class="name">${p.name}</div>
-        <div class="price">${p.price.toLocaleString("ru")} сум</div>
-        <button onclick="add('${p.id}')">${cart[p.id] ? "В корзине: " + cart[p.id] : "Добавить"}</button>
-      </div>
-    </div>`).join("");
-  let total = 0, count = 0;
-  perfumes.forEach(p => { if (cart[p.id]) { total += cart[p.id] * p.price; count += cart[p.id]; } });
-  document.getElementById("cartBtn").textContent =
-    count ? `Заказать (${count}) — ${total.toLocaleString("ru")} сум` : "Корзина пуста";
+function qtyBox(id) {
+  return `<div class="qty"><button onclick="minusItem('${id}')">−</button><span>${cart[id]}</span><button onclick="addItem('${id}')">+</button></div>`;
 }
 
-function add(id) { cart[id] = (cart[id] || 0) + 1; render(); }
+function render() {
+  document.getElementById("tabs").innerHTML = Object.entries(cats).map(([k, v]) =>
+    `<button class="tab ${k === cat ? "active" : ""}" onclick="setCat('${k}')">${v}</button>`).join("");
 
-document.getElementById("cartBtn").onclick = () => {
-  if (Object.keys(cart).length) tg.sendData(JSON.stringify(cart));
-};
+  document.getElementById("grid").innerHTML = perfumes
+    .filter(p => cat === "all" || p.cat === cat)
+    .map(p => `
+      <div class="card">
+        <img src="${p.id}.jpg">
+        <div class="info">
+          <div class="name">${p.name}</div>
+          <div class="price">${sum(p.price)}</div>
+          ${cart[p.id] ? qtyBox(p.id) : `<button onclick="addItem('${p.id}')">Добавить</button>`}
+        </div>
+      </div>`).join("");
+
+  let total = 0, count = 0;
+  perfumes.forEach(p => { if (cart[p.id]) { total += cart[p.id] * p.price; count += cart[p.id]; } });
+  document.getElementById("cartBtn").textContent = count ? `Корзина (${count}) — ${sum(total)}` : "Корзина пуста";
+
+  document.getElementById("cartList").innerHTML = count
+    ? perfumes.filter(p => cart[p.id]).map(p => `
+        <div class="row">
+          <div><div class="name">${p.name}</div><div class="price">${sum(p.price * cart[p.id])}</div></div>
+          ${qtyBox(p.id)}
+        </div>`).join("") + `<div class="total">Итого: ${sum(total)}</div>`
+    : `<p>Корзина пуста</p>`;
+}
+
+function addItem(id) { cart[id] = (cart[id] || 0) + 1; render(); }
+function minusItem(id) { cart[id]--; if (cart[id] <= 0) delete cart[id]; render(); }
+function setCat(c) { cat = c; render(); }
+function openCart() { document.getElementById("sheet").style.display = "block"; }
+function hideCart() { document.getElementById("sheet").style.display = "none"; }
+function emptyCart() { for (const k in cart) delete cart[k]; render(); }
+function checkout() { if (Object.keys(cart).length) tg.sendData(JSON.stringify(cart)); }
 
 render();
 </script>
