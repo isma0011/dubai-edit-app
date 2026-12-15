@@ -23,23 +23,31 @@
   .qty button { flex:1; width:auto; }
   .qty span { min-width:24px; text-align:center; font-weight:bold; }
   #bar { position:fixed; bottom:0; left:0; right:0; padding:12px; background:#111; }
-  #sheet { display:none; position:fixed; inset:0; background:#111; padding:16px; overflow:auto; }
+  .sheet { display:none; position:fixed; inset:0; background:#111; padding:16px; overflow:auto; }
   .sheet-head { display:flex; justify-content:space-between; align-items:center; font-size:20px; margin-bottom:12px; }
   .x { width:auto; background:none; color:#fff; font-size:22px; }
   .row { display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px solid #222; }
   .row .qty { width:130px; }
   .total { font-size:18px; font-weight:bold; margin:16px 0; }
   .ghost { background:#222; color:#fff; margin-top:8px; }
+  .big { width:100%; border-radius:14px; aspect-ratio:1; object-fit:cover; background:#333; }
+  .desc { color:#ccc; line-height:1.5; margin:10px 0; }
+  .notes { color:#aaa; font-size:14px; margin-bottom:16px; }
 </style>
 </head>
 <body>
 <header>Dubai Edit</header>
 <div class="tabs" id="tabs"></div>
 <div class="grid" id="grid"></div>
-<div id="bar"><button id="cartBtn" onclick="openCart()">Корзина пуста</button></div>
+<div id="bar"><button id="cartBtn" onclick="openSheet('cartSheet')">Корзина пуста</button></div>
 
-<div id="sheet">
-  <div class="sheet-head"><b>Корзина</b><button class="x" onclick="hideCart()">✕</button></div>
+<div class="sheet" id="detail">
+  <div class="sheet-head"><span></span><button class="x" onclick="hideSheet('detail')">✕</button></div>
+  <div id="detailBody"></div>
+</div>
+
+<div class="sheet" id="cartSheet">
+  <div class="sheet-head"><b>Корзина</b><button class="x" onclick="hideSheet('cartSheet')">✕</button></div>
   <div id="cartList"></div>
   <button onclick="checkout()">Оформить заказ</button>
   <button class="ghost" onclick="emptyCart()">Очистить корзину</button>
@@ -50,17 +58,66 @@ const tg = window.Telegram.WebApp;
 tg.expand();
 
 const perfumes = [
-  { id:"p1", name:"Аромат 1", price:300000, cat:"men" },
-  { id:"p2", name:"Аромат 2", price:350000, cat:"women" },
-  { id:"p3", name:"Аромат 3", price:400000, cat:"unisex" },
+  { id:"p1", name:"Mousuf Blue 25 мл", price:120000, cat:"unisex",
+    desc:"Свежий цитрусовый аромат с мягким тёплым шлейфом. Круглый год, на каждый день.",
+    notes:"бергамот, апельсин, лайм, фиалка, мускатный орех, мускус, амбра" },
+  { id:"p2", name:"Mousuf Brown 25 мл", price:120000, cat:"unisex",
+    desc:"Сладкий «вкусный» аромат, как десерт зимним вечером. Для осени, зимы и вечеров.",
+    notes:"виноград, шоколад, уд, мускус, тоффи, табак" },
+  { id:"p3", name:"The Night Treason 100 мл", price:300000, cat:"women",
+    desc:"Две версии на выбор: цветочно-фруктовая и янтарно-ванильная Special Edition. Для вечера и свиданий, осень и зима.",
+    notes:"малина, личи, роза, ладан, ваниль, пачули / смородина, дамасская роза, бобы тонка, амброксан" },
+  { id:"p4", name:"Adventus Artemios 100 мл", price:300000, cat:"men",
+    desc:"Статусный мужской аромат: свежий старт и тёплый древесный шлейф. Для вечера и в подарок.",
+    notes:"цитрусы, фрукты, дымные и древесные ноты, мускус, амбра" },
+  { id:"p5", name:"Aqua Marine Vio 100 мл", price:300000, cat:"men",
+    desc:"Лёгкий морской аромат, который бодрит в жару. На каждый день, весной и летом.",
+    notes:"морские ноты, цитрусы, зелёные ноты, мускус, дерево" },
+  { id:"p6", name:"Bleu de Artemios 100 мл", price:300000, cat:"men",
+    desc:"Мужская классика: цитрусы и благородное дерево. В офис и на выход, круглый год.",
+    notes:"цитрусы, имбирь, травы, кедр, сандал" },
+  { id:"p7", name:"Artemios Collection No 4980 25 мл", price:120000, cat:"unisex",
+    desc:"Чистый светлый аромат, ненавязчивый и дорогой. В офис, круглый год.",
+    notes:"бергамот, груша, белые цветы, жасмин, белый мускус, светлое дерево" },
+  { id:"p8", name:"L'Glamour Artemios 30 мл", price:150000, cat:"women",
+    desc:"Нежный белоцветочный аромат с тёплой базой. На работу и на праздники.",
+    notes:"нероли, бергамот, роза, жасмин, гардения, тубероза, мускус, кедр, сандал" },
+  { id:"p9", name:"Mousuf Pink 25 мл", price:120000, cat:"women",
+    desc:"Ягоды и розы: сочно и женственно. Весна и лето, свидания и прогулки.",
+    notes:"личи, клубника, ревень, роза, яблоко, ваниль, белый мускус" },
+  { id:"p10", name:"Mousuf Grey 25 мл", price:120000, cat:"men",
+    desc:"Свежесть после душа: бодрый и собранный аромат. В офис и на встречи.",
+    notes:"бергамот, мята, перец" },
+  { id:"p11", name:"Aalam Al Zaafran 100 мл", price:750000, cat:"unisex",
+    desc:"Три аромата на выбор в бархатной коробке: Amwaj Al-Hubb, Jamal Al-Bahr и Layali Arabi. Отличный подарок.",
+    notes:"цветы, ваниль, восточные специи, амбра, мускус, дерево" },
+  { id:"p12", name:"My Day Artemios 100 мл", price:300000, cat:"women",
+    desc:"Цветочно-пудровый аромат с мускусным шлейфом. Стойкий и женственный.",
+    notes:"цветок апельсина, бергамот, ирис, тубероза, белый мускус, ваниль, кедр" },
+  { id:"p13", name:"Treasure Sunlight Rose 75 мл", price:280000, cat:"women",
+    desc:"Роза с ягодами, романтично и мягко. На каждый день и на свидания.",
+    notes:"малина, роза, смородина, розовый перец, пион, жасмин, ваниль, мускус, кедр" },
+  { id:"p14", name:"Liberty Artemios 105 мл", price:320000, cat:"women",
+    desc:"Лёгкий цветочный аромат, свежий и чистый. В офис и на прогулку.",
+    notes:"лаванда, бергамот, мандарин, цветок апельсина, жасминовый чай, мускус, ваниль, амбра" },
+  { id:"p15", name:"5 Empress Artemios 100 мл", price:300000, cat:"women",
+    desc:"Минималистичная спокойная классика с тёплым шлейфом. В офис, круглый год.",
+    notes:"цветочные ноты, белый мускус, тёплое дерево" },
+  { id:"p16", name:"Victoria's Secret мист 250 мл", price:260000, cat:"women",
+    desc:"Оригинальный спрей для тела. Вкусы: Cherry Bite, Cherry Desire, Pure Seduction (Shimmer, Bliss), Velvet Petals Shimmer, Coconut Passion, Aqua Kiss.",
+    notes:"вишня, слива, фрезия, кокос, цветы" },
 ];
 const cats = { all:"Все", men:"Мужские", women:"Женские", unisex:"Унисекс" };
-let cat = "all";
+let cat = "all", openId = null;
 const cart = {};
 const sum = n => n.toLocaleString("ru") + " сум";
+const byId = id => perfumes.find(p => p.id === id);
 
 function qtyBox(id) {
   return `<div class="qty"><button onclick="minusItem('${id}')">−</button><span>${cart[id]}</span><button onclick="addItem('${id}')">+</button></div>`;
+}
+function buyBtn(id) {
+  return cart[id] ? qtyBox(id) : `<button onclick="addItem('${id}')">Добавить</button>`;
 }
 
 function render() {
@@ -71,11 +128,11 @@ function render() {
     .filter(p => cat === "all" || p.cat === cat)
     .map(p => `
       <div class="card">
-        <img src="${p.id}.jpg">
+        <img src="${p.id}.jpg" onclick="showItem('${p.id}')">
         <div class="info">
-          <div class="name">${p.name}</div>
+          <div class="name" onclick="showItem('${p.id}')">${p.name}</div>
           <div class="price">${sum(p.price)}</div>
-          ${cart[p.id] ? qtyBox(p.id) : `<button onclick="addItem('${p.id}')">Добавить</button>`}
+          ${buyBtn(p.id)}
         </div>
       </div>`).join("");
 
@@ -90,13 +147,25 @@ function render() {
           ${qtyBox(p.id)}
         </div>`).join("") + `<div class="total">Итого: ${sum(total)}</div>`
     : `<p>Корзина пуста</p>`;
+
+  if (openId) {
+    const p = byId(openId);
+    document.getElementById("detailBody").innerHTML = `
+      <img class="big" src="${p.id}.jpg">
+      <h2>${p.name}</h2>
+      <div class="price">${sum(p.price)}</div>
+      <div class="desc">${p.desc}</div>
+      <div class="notes">✨ Ноты: ${p.notes}</div>
+      ${buyBtn(p.id)}`;
+  }
 }
 
 function addItem(id) { cart[id] = (cart[id] || 0) + 1; render(); }
 function minusItem(id) { cart[id]--; if (cart[id] <= 0) delete cart[id]; render(); }
 function setCat(c) { cat = c; render(); }
-function openCart() { document.getElementById("sheet").style.display = "block"; }
-function hideCart() { document.getElementById("sheet").style.display = "none"; }
+function showItem(id) { openId = id; render(); openSheet("detail"); }
+function openSheet(s) { document.getElementById(s).style.display = "block"; }
+function hideSheet(s) { document.getElementById(s).style.display = "none"; }
 function emptyCart() { for (const k in cart) delete cart[k]; render(); }
 function checkout() { if (Object.keys(cart).length) tg.sendData(JSON.stringify(cart)); }
 
